@@ -47,9 +47,12 @@ pub fn build(b: *std.Build) !void {
     const optimize = b.standardOptimizeOption(.{});
 
     const use_openssl = b.option(bool, "openssl", "Use system-installed openssl for TLS support in zap") orelse blk: {
-        // Alternatively, use an os env var to determine whether to build openssl support
-        if (std.c.getenv("ZAP_USE_OPENSSL")) |val_ptr| {
-            const val = std.mem.span(val_ptr);
+        // Alternatively, use an os env var. In zig 0.16, build scripts read
+        // env vars via `b.graph.environ_map` — no libc dependency, no
+        // allocation. This replaces an earlier `std.c.getenv` that broke
+        // builds inside containers where zig couldn't link libc into the
+        // auto-generated build runner.
+        if (b.graph.environ_map.get("ZAP_USE_OPENSSL")) |val| {
             if (std.mem.eql(u8, val, "true")) break :blk true;
         }
         break :blk false;
